@@ -279,9 +279,8 @@ export async function POST(req: Request) {
   if (!currentConsultants) return NextResponse.json({ ok: false, error: "crm_members_unavailable" }, { status: 502 })
   const selectedConsultantIndex = currentConsultants.findIndex((consultant) =>
     consultant.crmUserId === consultantCrmId &&
-    consultant.name.localeCompare(consultantName, undefined, { sensitivity: "accent" }) === 0 &&
-    (user.role === "admin" || consultant.supervisorId === user.id),
-  )
+    consultant.name.localeCompare(consultantName, undefined, { sensitivity: "accent" }) === 0,
+  )  // syncListRecipients já limita à equipe do supervisor (ou a todos, para gerente e dono)
   if (selectedConsultantIndex < 0) return NextResponse.json({ ok: false, error: "consultant_outside_team" }, { status: 403 })
   // Posição histórica só para quem é da equipe. Supervisor e gerente (para si) ficam com 0, sem herdar uso de outra pessoa.
   const consultorId = currentConsultants[selectedConsultantIndex]!.isSelf || currentConsultants[selectedConsultantIndex]!.leaderLabel ? 0 : selectedConsultantIndex + 1

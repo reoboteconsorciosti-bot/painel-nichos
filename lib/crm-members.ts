@@ -139,7 +139,10 @@ export async function getLeadershipMembers() {
  */
 export async function syncListRecipients(user: SyncUser) {
   const members = await getCRMMembers()
-  const consultants = await syncCRMConsultants(user, members)
+  const self = members.find(member => member.id === user.id)
+  // Gerente ativo: enxerga e pode entregar para os consultores de todas as equipes (o dono segue com a visão completa).
+  const isManager = user.role !== "admin" && self?.role === "MANAGER" && self.active
+  const consultants = await syncCRMConsultants(isManager ? { ...user, role: "admin" } : user, members)
   if (user.role === "admin") {
     // O dono também pode entregar para supervisores e gerentes (sem posição histórica: leaderLabel marca quem são).
     const known = new Set(consultants.map(c => c.crmUserId))
@@ -150,7 +153,6 @@ export async function syncListRecipients(user: SyncUser) {
     }))
     return [...consultants, ...rows]
   }
-  const self = members.find(member => member.id === user.id)
   if (!self || !isLeadership(self)) return consultants
   const row = await upsertConsultantRow(self, self.id)
   return [...consultants, { ...row, crmUserId: self.id, photoUrl: self.photoUrl, teamId: self.teamId, teamName: self.team?.name ?? LEADERSHIP_GROUP, supervisorName: self.name, isSelf: true, leaderLabel: undefined as string | undefined }]

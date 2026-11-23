@@ -33,11 +33,11 @@ export async function GET(req: Request) {
     const campaign = await getActiveCampaign()
     if (!campaign) return NextResponse.json({ ok: true, campaign: null, consultants: [], allocations: [], available: countsVisible ? 0 : null, countsVisible })
 
-    const [consultants, available, allocations, crmProblems] = await Promise.all([
-      syncListRecipients(user),
+    const consultants = await syncListRecipients(user)
+    const [available, allocations, crmProblems] = await Promise.all([
       countsVisible ? findAvailableCampaignLeads(prisma, campaign.nicho, undefined, user.id).then((leads) => leads.length) : Promise.resolve(null),
       prisma.blackFridayLead.findMany({
-        where: { campaignId: campaign.id, ...(user.role === "admin" ? {} : { supervisorId: user.id }) },
+        where: { campaignId: campaign.id, ...(user.role === "admin" ? {} : { OR: [{ supervisorId: user.id }, { consultantId: { in: consultants.map((entry) => entry.id) } }] }) },
         orderBy: { assignedAt: "desc" },
         include: { consultant: { select: { id: true, name: true } }, lead: true },
       }),
@@ -96,7 +96,7 @@ export async function POST(req: Request) {
 
     stage = "allocate_leads"
     const consultant = await prisma.consultant.findFirst({
-      where: { id: { equals: consultantId, in: allowedConsultants.map((entry) => entry.id) }, ...(user.role === "admin" ? {} : { supervisorId: user.id }) },
+      where: { id: { equals: consultantId, in: allowedConsultants.map((entry) => entry.id) } },
       select: { id: true, name: true, supervisorId: true, crmMemberId: true },
     })
     if (!consultant) throw new Error("consultant_outside_team")
