@@ -93,10 +93,17 @@ export async function findAvailableCampaignLeads(db: Prisma.TransactionClient, n
 const FALLBACK_LIMITS: Record<string, number> = { city: 100, state: 100, description: 10_000 }
 
 // O destino da campanha é decidido aqui, nunca pela tela. Na dúvida, não escolhe e nada é enviado.
+//
+// A etapa no CRM é a mesma de sempre ("Black November" no banco — o Pipeline
+// só EXIBE "Leads Reobote" enquanto a campanha interna de lá está desligada,
+// ver lib/lista-50.ts no CRM), mas o nome exibido pode virar o real algum dia.
+// Por isso o match aceita os dois nomes exatos, e o fallback por regex cobre
+// ambos — nunca escolhe sozinho se houver mais de uma etapa candidata.
+const EXACT_STAGE_NAMES = ["black november", "leads reobote"]
 export function defaultCrmDestination(pipelines: Array<{ id: string; name: string; stages: Array<{ id: string; name: string }> }>) {
   const pipeline = pipelines.find(entry => entry.name.trim().toLowerCase() === "funil de vendas") ?? (pipelines.length === 1 ? pipelines[0] : null)
-  const exact = pipeline?.stages.find(stage => stage.name.trim().toLowerCase() === "black november")
-  const stages = pipeline?.stages.filter(stage => /black/i.test(stage.name)) ?? []
+  const exact = pipeline?.stages.find(stage => EXACT_STAGE_NAMES.includes(stage.name.trim().toLowerCase()))
+  const stages = pipeline?.stages.filter(stage => /black|reobote/i.test(stage.name)) ?? []
   return { pipelineId: pipeline?.id ?? "", stageId: exact?.id ?? (stages.length === 1 ? stages[0].id : "") }
 }
 

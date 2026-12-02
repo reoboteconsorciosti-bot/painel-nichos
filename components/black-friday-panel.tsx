@@ -152,8 +152,8 @@ export function BlackFridayPanel() {
           <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-amber-300/20 bg-amber-400/10">
             <Sparkles className="size-6 text-amber-400" />
           </div>
-          <p className="mt-4 text-[10px] font-bold uppercase tracking-widest text-amber-300/80">Campanha sazonal</p>
-          <h2 className="mt-2 text-2xl font-bold tracking-tight text-foreground">Black Friday</h2>
+          <p className="mt-4 text-[10px] font-bold uppercase tracking-widest text-amber-300/80">Distribuição de leads</p>
+          <h2 className="mt-2 text-2xl font-bold tracking-tight text-foreground">Leads Reobote</h2>
           <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
             {loading
               ? "Verificando a campanha..."
@@ -186,12 +186,12 @@ export function BlackFridayPanel() {
             <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-amber-300/20 bg-background/70 shadow-sm">
               <Sparkles className="size-6 text-amber-400" />
             </div>
-            <p className="mt-4 text-[10px] font-bold uppercase tracking-widest text-amber-300/80">Campanha sazonal</p>
+            <p className="mt-4 text-[10px] font-bold uppercase tracking-widest text-amber-300/80">Distribuição de leads</p>
           </div>
           <span className="rounded-full border border-amber-300/20 bg-background/50 px-2.5 py-1 text-xs font-semibold text-amber-200">{data.campaign.year}</span>
         </div>
         <div className="relative z-10 flex flex-col gap-2">
-          <h2 className="text-2xl font-bold tracking-tight text-foreground">Black Friday</h2>
+          <h2 className="text-2xl font-bold tracking-tight text-foreground">{data.campaign.name}</h2>
           <p className="text-sm leading-relaxed text-muted-foreground">Libere leads da campanha para os consultores da sua equipe.</p>
           {data.available !== null && <span className="mt-2 self-start rounded-lg border border-amber-300/20 bg-background/50 px-4 py-2 text-xs font-semibold text-amber-100">{data.available.toLocaleString("pt-BR")} disponiveis</span>}
         </div>

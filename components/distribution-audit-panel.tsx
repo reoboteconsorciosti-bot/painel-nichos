@@ -34,7 +34,7 @@ function formatDate(value: string) {
 }
 
 function formatNiche(value: string) {
-  if (value.startsWith("black-friday-")) return `Black Friday ${value.slice(-4)}`
+  if (value.startsWith("black-friday-")) return `Leads Reobote ${value.slice(-4)}`
   return NICHES.find(niche => niche.id === value)?.label ?? value
 }
 
@@ -101,7 +101,7 @@ export function DistributionAuditPanel() {
         <select value={actionFilter} onChange={event => setActionFilter(event.target.value as typeof actionFilter)} aria-label="Filtrar tipo de distribuição" className="h-10 rounded-lg border border-border bg-background px-3 text-sm">
           <option value="all">Todas as distribuições</option>
           <option value="LIST">Listas</option>
-          <option value="BLACK_FRIDAY">Black Friday</option>
+          <option value="BLACK_FRIDAY">Leads Reobote</option>
         </select>
       </div>
 
@@ -141,7 +141,7 @@ export function DistributionAuditPanel() {
                     <td className="px-4 py-3 font-medium">{entry.consultantName}</td>
                     <td className="px-4 py-3"><div className="font-medium">{formatNiche(entry.niche)}</div>{entry.campaignName && entry.action !== "BLACK_FRIDAY" && <div className="text-xs text-muted-foreground">{entry.campaignName}</div>}</td>
                     <td className="px-4 py-3">{entry.quantity.toLocaleString("pt-BR")}</td>
-                    <td className="px-4 py-3 text-muted-foreground">{entry.action === "BLACK_FRIDAY" ? "Black Friday" : [entry.city, entry.state].filter(Boolean).join(" / ") || "Lista"}</td>
+                    <td className="px-4 py-3 text-muted-foreground">{entry.action === "BLACK_FRIDAY" ? "Leads Reobote" : [entry.city, entry.state].filter(Boolean).join(" / ") || "Lista"}</td>
                     <td className="px-4 py-3"><span className={entry.crmRequested ? "rounded-full bg-amber-500/10 px-2 py-1 text-xs text-amber-400" : "rounded-full bg-muted px-2 py-1 text-xs text-muted-foreground"}>{entry.crmRequested ? "Solicitado" : "Não solicitado"}</span></td>
                   </tr>
                 ))}
