@@ -141,7 +141,7 @@ export function BlackFridayPanel() {
       Motivo: crmError ?? "",
     }))
     const workbook = XLSX.utils.book_new()
-    XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(rows), "Black Friday")
+    XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(rows), "Leads Reobote")
     XLSX.writeFile(workbook, `black-friday-${data.campaign?.year ?? "campanha"}.xlsx`)
   }
 

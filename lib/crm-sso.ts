@@ -84,6 +84,11 @@ export async function establishCRMSSOSession(token: string): Promise<{ user: { i
     role = "supervisor"
   } else if (member.role === "OWNER") {
     role = "admin"
+  } else if (member.role === "MEMBER" && member.panelNichosSupervisorAccess) {
+    // Treinamento para supervisor: o Dono ligou isso lá no CRM, sem mudar o
+    // papel real da pessoa. Ele age como supervisor só aqui, escopado à
+    // própria equipe (ver syncCRMConsultants) — nunca lidera de verdade.
+    role = "supervisor"
   } else {
     return { user: null, cookie: null, error: "crm_role_not_authorized" }
   }

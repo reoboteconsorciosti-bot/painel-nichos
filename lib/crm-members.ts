@@ -10,6 +10,11 @@ export type CRMMember = {
   active: boolean
   teamId: string | null
   team: { id: string; name: string; leaderId: string | null } | null
+  // Liga/desliga por pessoa, lá no CRM: trata um MEMBER como SUPERVISOR da
+  // própria equipe só aqui no Painel (treinamento para supervisor). Ver
+  // establishCRMSSOSession (login) e syncCRMConsultants (escopo por teamId,
+  // já que ele não lidera equipe nenhuma de verdade).
+  panelNichosSupervisorAccess: boolean
 }
 
 function normalizeArea(value: unknown): CRMMember["area"] | null {
@@ -56,6 +61,7 @@ function parseMember(value: unknown): CRMMember | null {
     active: value.active,
     teamId: typeof value.teamId === "string" ? value.teamId : null,
     team,
+    panelNichosSupervisorAccess: value.panelNichosSupervisorAccess === true,
   }
 }
 
@@ -101,10 +107,17 @@ async function upsertConsultantRow(member: CRMMember, supervisorId: string) {
 
 export async function syncCRMConsultants(user: SyncUser, preloaded?: CRMMember[]) {
   const members = preloaded ?? await getCRMMembers()
+  // Treinamento para supervisor (panelNichosSupervisorAccess, ligado lá no
+  // CRM): ele não lidera equipe nenhuma de verdade, então o escopo dele usa
+  // o próprio teamId em vez de Team.leaderId. Reavaliado a cada chamada —
+  // getCRMMembers() nunca cacheia, então desligar lá no CRM já tira o acesso
+  // na próxima ação aqui, sem esperar o login de novo.
+  const self = members.find((member) => member.id === user.id)
+  const isTrainingSupervisor = user.role !== "admin" && self?.role === "MEMBER" && self.panelNichosSupervisorAccess && self.active
   const consultants = members.filter((member) =>
     member.active && member.area === "SALES" && member.role === "MEMBER" &&
     member.team && member.teamId === member.team.id && member.team.leaderId &&
-    (user.role === "admin" || (member.team.leaderId === user.id && member.teamId === user.teamId)),
+    (user.role === "admin" || (isTrainingSupervisor ? member.teamId === user.teamId : (member.team.leaderId === user.id && member.teamId === user.teamId))),
   ).sort((a, b) => a.name.localeCompare(b.name, "pt-BR"))
 
   const synced = []
