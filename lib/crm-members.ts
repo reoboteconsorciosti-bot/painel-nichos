@@ -105,6 +105,9 @@ async function upsertConsultantRow(member: CRMMember, supervisorId: string) {
     })
 }
 
+const NO_TEAM_SUPERVISOR_ID = "sem-equipe"
+const NO_TEAM_LABEL = "Sem equipe"
+
 export async function syncCRMConsultants(user: SyncUser, preloaded?: CRMMember[]) {
   const members = preloaded ?? await getCRMMembers()
   // Treinamento para supervisor (panelNichosSupervisorAccess, ligado lá no
@@ -114,19 +117,22 @@ export async function syncCRMConsultants(user: SyncUser, preloaded?: CRMMember[]
   // na próxima ação aqui, sem esperar o login de novo.
   const self = members.find((member) => member.id === user.id)
   const isTrainingSupervisor = user.role !== "admin" && self?.role === "MEMBER" && self.panelNichosSupervisorAccess && self.active
-  const consultants = members.filter((member) =>
-    member.active && member.area === "SALES" && member.role === "MEMBER" &&
-    member.team && member.teamId === member.team.id && member.team.leaderId &&
-    (user.role === "admin" || (isTrainingSupervisor ? member.teamId === user.teamId : (member.team.leaderId === user.id && member.teamId === user.teamId))),
-  ).sort((a, b) => a.name.localeCompare(b.name, "pt-BR"))
+  const consultants = members.filter((member) => {
+    if (!member.active || member.area !== "SALES" || member.role !== "MEMBER") return false
+    // Consultor sem equipe no CRM: só o dono (e o gerente, que opera como dono) enxerga e entrega para ele.
+    if (!member.team) return user.role === "admin"
+    if (!(member.teamId === member.team.id && member.team.leaderId)) return false
+    return user.role === "admin" || (isTrainingSupervisor ? member.teamId === user.teamId : (member.team.leaderId === user.id && member.teamId === user.teamId))
+  }).sort((a, b) => a.name.localeCompare(b.name, "pt-BR"))
 
   const synced = []
   const seen = new Set<string>()
   for (const member of consultants) {
-    const supervisorId = member.team!.leaderId!
+    // Sem equipe: id fixo (não depende de quem está logado) para a linha do consultor não trocar de supervisor a cada acesso.
+    const supervisorId = member.team?.leaderId ?? NO_TEAM_SUPERVISOR_ID
     const supervisor = members.find((candidate) => candidate.id === supervisorId)
-    const teamName = member.team?.name ?? "Equipe sem nome"
-    const supervisorName = supervisor?.name ?? "Supervisor não identificado"
+    const teamName = member.team ? member.team.name || "Equipe sem nome" : NO_TEAM_LABEL
+    const supervisorName = member.team ? (supervisor?.name ?? "Supervisor não identificado") : NO_TEAM_LABEL
     const consultant = await upsertConsultantRow(member, supervisorId)
 
     if (!seen.has(consultant.id)) {
