@@ -66,6 +66,12 @@ export function OwnerManagementPanel() {
   const [error, setError] = useState("")
   const [notice, setNotice] = useState("")
 
+  // Adicionar consultor
+  const [newName, setNewName] = useState("")
+  const [newTeam, setNewTeam] = useState("")
+  const [newLimit, setNewLimit] = useState("300")
+  const [adding, setAdding] = useState(false)
+
   // WhatsApp notification state
   const [notifyNumber, setNotifyNumber] = useState("")
   const [notifyLoading, setNotifyLoading] = useState(true)
@@ -98,6 +104,38 @@ export function OwnerManagementPanel() {
       setLoading(false)
     }
   }, [])
+
+  const teamOptions = useMemo(() => {
+    const byLeader = new Map<string, string>()
+    for (const row of rows) if (row.teamName !== "Supervisores e gerentes") byLeader.set(row.supervisorId, row.teamName ?? "Equipe")
+    return [...byLeader].map(([supervisorId, teamName]) => ({ supervisorId, teamName })).sort((a, b) => a.teamName.localeCompare(b.teamName, "pt-BR"))
+  }, [rows])
+
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setAdding(true)
+    setError("")
+    setNotice("")
+    try {
+      const response = await fetch("/api/admin/consultants", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: newName, supervisorId: newTeam, monthlyLimit: Number(newLimit) }),
+      })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok || !data.ok) {
+        throw new Error(data.error === "consultant_exists" ? "Esse consultor já existe nessa equipe." : "Não foi possível adicionar o consultor.")
+      }
+      setNotice(`${newName.trim()} adicionado no painel. Ele só aparece nas listas depois de existir no CRM.`)
+      setNewName("")
+      void loadQuotas()
+    } catch (addError) {
+      setError(addError instanceof Error ? addError.message : "Não foi possível adicionar o consultor.")
+    } finally {
+      setAdding(false)
+    }
+  }
 
   // Load WhatsApp settings
   const loadWhatsApp = useCallback(async () => {
@@ -486,6 +524,43 @@ export function OwnerManagementPanel() {
               {notifyError && <p className="mt-1.5 text-xs text-destructive">{notifyError}</p>}
             </div>
           </div>
+
+          {/* Adicionar consultor */}
+          <form onSubmit={handleSubmit} className="flex flex-col gap-2 rounded-xl border border-border bg-card p-4 shadow-sm sm:flex-row sm:items-center">
+            <input
+              type="text"
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+              placeholder="Adicionar Consultor"
+              required
+              minLength={2}
+              className="h-9 w-full rounded-lg border border-border bg-background px-3 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary sm:flex-1"
+            />
+            <select
+              value={newTeam}
+              onChange={(e) => setNewTeam(e.target.value)}
+              required
+              aria-label="Equipe"
+              className="h-9 rounded-lg border border-border bg-background px-3 text-xs text-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+            >
+              <option value="">Equipe</option>
+              {teamOptions.map((team) => <option key={team.supervisorId} value={team.supervisorId}>{team.teamName}</option>)}
+            </select>
+            <input
+              type="number"
+              min={1}
+              max={10000}
+              value={newLimit}
+              onChange={(e) => setNewLimit(e.target.value)}
+              required
+              aria-label="Limite mensal"
+              placeholder="Limite mensal"
+              className="h-9 w-full rounded-lg border border-border bg-background px-3 text-xs text-foreground focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary sm:w-32"
+            />
+            <button type="submit" disabled={adding} className="h-9 rounded-lg bg-primary px-4 text-xs font-semibold text-primary-foreground hover:brightness-110 disabled:opacity-50">
+              {adding ? "Adicionando..." : "Adicionar"}
+            </button>
+          </form>
 
           {/* 4. TABELA DE CONSULTORES E LIMITES */}
           <section className="rounded-xl border border-border bg-card shadow-sm">
