@@ -255,7 +255,8 @@ export function DashboardContent({
     nicheIds: string[],
     state: string,
     city: string,
-  ): Promise<{ total: number | null; available: number | null; used: number | null; countsVisible: boolean }> => {
+    quantity: number | null = null,
+  ): Promise<{ total: number | null; available: number | null; used: number | null; countsVisible: boolean; enough: boolean | null; hasAny: boolean | null }> => {
     const nichoId = nicheIds[0] ?? ""
     const nicho = mapNichoForApi(nichoId, state)
     if (!nicho || !state) throw new Error("invalid_payload")
@@ -263,7 +264,7 @@ export function DashboardContent({
     const res = await fetch("/api/leads-availability", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ nicho, estado: state, cidade: city }),
+      body: JSON.stringify({ nicho, estado: state, cidade: city, quantidade: quantity }),
     })
 
     const data = (await res.json().catch(() => null)) as unknown
@@ -280,7 +281,11 @@ export function DashboardContent({
     }
 
     const countsVisible = (data as { countsVisible?: unknown }).countsVisible !== false
-    if (!countsVisible) return { total: null, available: null, used: null, countsVisible: false }
+    const enoughRaw = (data as { enough?: unknown }).enough
+    const hasAnyRaw = (data as { hasAny?: unknown }).hasAny
+    const enough = typeof enoughRaw === "boolean" ? enoughRaw : null
+    const hasAny = typeof hasAnyRaw === "boolean" ? hasAnyRaw : null
+    if (!countsVisible) return { total: null, available: null, used: null, countsVisible: false, enough, hasAny }
     const total = Number((data as { totalMatching?: unknown }).totalMatching ?? NaN)
     const available = Number((data as { unassignedMatching?: unknown }).unassignedMatching ?? NaN)
     const used = Number((data as { assignedMatching?: unknown }).assignedMatching ?? NaN)
@@ -288,7 +293,7 @@ export function DashboardContent({
       throw new Error("invalid_api_response")
     }
 
-    return { total, available, used, countsVisible: true }
+    return { total, available, used, countsVisible: true, enough, hasAny }
   }
 
   const handleCloseSuccess = () => {

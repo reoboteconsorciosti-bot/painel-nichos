@@ -9,6 +9,7 @@ type AvailabilityBody = {
   nicho?: unknown
   estado?: unknown
   cidade?: unknown
+  quantidade?: unknown
 }
 
 function buildNichoWhere(nicho: string) {
@@ -50,11 +51,12 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: "invalid_payload" }, { status: 400 })
   }
 
-  try {
-    if (!(await canViewGlobalLeadCounts(user))) {
-      return NextResponse.json({ ok: true, countsVisible: false, totalMatching: null, unassignedMatching: null, assignedMatching: null })
-    }
+  // Quantidade que a pessoa está digitando: a resposta "tem / não tem" vai
+  // para todo mundo — inclusive quem não pode ver os números.
+  const quantidadeNum = Number(body.quantidade)
+  const quantidade = Number.isSafeInteger(quantidadeNum) && quantidadeNum > 0 ? quantidadeNum : null
 
+  try {
     const baseWhere = {
       ...buildNichoWhere(nicho),
       state: { equals: estado, mode: "insensitive" as const },
@@ -66,13 +68,20 @@ export async function POST(req: Request) {
     }
 
     const campaignEligibleWhere = { ...baseWhere, blackFridayClaim: { is: null } }
-    const totalMatching = await prisma.lead.count({ where: campaignEligibleWhere })
     const unassignedMatching = await prisma.lead.count({
       where: {
         ...campaignEligibleWhere,
         listaLeads: { none: {} },
       },
     })
+    const enough = quantidade === null ? null : unassignedMatching >= quantidade
+    const hasAny = unassignedMatching > 0
+
+    if (!(await canViewGlobalLeadCounts(user))) {
+      return NextResponse.json({ ok: true, countsVisible: false, totalMatching: null, unassignedMatching: null, assignedMatching: null, enough, hasAny })
+    }
+
+    const totalMatching = await prisma.lead.count({ where: campaignEligibleWhere })
 
     return NextResponse.json({
       ok: true,
@@ -83,6 +92,8 @@ export async function POST(req: Request) {
       totalMatching,
       unassignedMatching,
       assignedMatching: Math.max(0, totalMatching - unassignedMatching),
+      enough,
+      hasAny,
     })
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e)
