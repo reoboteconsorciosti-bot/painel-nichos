@@ -100,12 +100,15 @@ export function DashboardContent({
   const [lastCreated, setLastCreated] = useState<ScheduleEntry | null>(null)
   const [generatedLeadsByEntryId, setGeneratedLeadsByEntryId] = useState<Record<string, GeneratedLead[]>>({})
   const [globalCounts, setGlobalCounts] = useState<Record<string, number> | null>(null)
+  // Nichos com leads disponíveis (vem para todo mundo, sem os números).
+  // undefined = ainda carregando; null = não deu para saber (mostra todos).
+  const [nonEmptyNiches, setNonEmptyNiches] = useState<string[] | null | undefined>(undefined)
 
   // Inicializa imediatamente do cache (em memória ou sessionStorage)
   // Dessa forma, ao trocar de abas ou recarregar, não há 1 milissegundo de "reflexo" de nichos bloqueados
   const [allowedNiches, setAllowedNiches] = useState<string[] | null>(() => getInitialAllowedNiches(isOwner))
 
-  const isNichesLoading = !isOwner && allowedNiches === null
+  const isNichesLoading = (!isOwner && allowedNiches === null) || nonEmptyNiches === undefined
 
   useEffect(() => {
     fetch("/api/leads-availability/all")
@@ -114,8 +117,9 @@ export function DashboardContent({
         if (data && data.ok && data.countsVisible !== false && data.counts) {
           setGlobalCounts(data.counts)
         }
+        setNonEmptyNiches(data && data.ok && Array.isArray(data.nonEmpty) ? data.nonEmpty : null)
       })
-      .catch(() => {})
+      .catch(() => setNonEmptyNiches(null))
 
     if (!isOwner) {
       fetch("/api/admin/niche-visibility")
@@ -141,11 +145,14 @@ export function DashboardContent({
   }
 
   const availableNiches = useMemo(() => {
-    if (isOwner) return NICHES
+    // Nicho sem nenhum lead disponível não aparece (só polui a tela). Se a
+    // contagem falhar (null), mostra todos em vez de esconder tudo.
+    const withData = nonEmptyNiches ? NICHES.filter((n) => nonEmptyNiches.includes(n.id)) : NICHES
+    if (isOwner) return withData
     // Para supervisores e outros perfis: NUNCA exibe todos os nichos enquanto carrega!
     if (!allowedNiches) return []
-    return NICHES.filter((n) => allowedNiches.includes(n.id))
-  }, [allowedNiches, isOwner])
+    return withData.filter((n) => allowedNiches.includes(n.id))
+  }, [allowedNiches, isOwner, nonEmptyNiches])
 
   const filteredNiches = availableNiches.filter((niche) =>
     niche.label.toLowerCase().includes(search.toLowerCase()) ||
